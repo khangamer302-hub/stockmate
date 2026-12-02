@@ -1,28 +1,51 @@
 # StockMate
 
-Inventory and order management for small shops and WhatsApp sellers. The demo opens immediately with sample products and orders under tenant `store_demo_001`. Demo changes stay in your browser.
+StockMate helps small shops and WhatsApp sellers track inventory, manage orders, and share customer invoices from one dashboard.
+
+[Try the live demo](https://stockmate-vert.vercel.app/)
+
+The demo starts with sample products and orders. Changes are saved in your browser. To try the full workflow, add a product, create an order, open its invoice, then cancel the order and check the restored stock.
+
+## Features
+
+- **Dashboard** with stock value, daily orders, paid revenue, gross profit, pending payments, and low-stock alerts.
+- **Inventory** with SKU search, stock filters, price and margin tracking, stock adjustments, and CSV export.
+- **Orders** with multiple products, stock validation, and paid, pending, or cancelled status.
+- **Invoices** ready to print, save as PDF, or share on WhatsApp.
+- **Stock history** for opening stock, manual adjustments, sales, and cancellations.
 
 ## Run locally
 
-1. Install Node.js 22 or later.
-2. Run `npm ci` and `npm run dev` for the demo. Run `npm run build` to create the production assets.
-3. Use Vercel CLI with `vercel dev` to run the frontend and the workspace API together.
+Install Node.js 22 or later, then run:
 
-## Connect Firebase and PostgreSQL
+```bash
+git clone https://github.com/khangamer302-hub/stockmate.git
+cd stockmate
+npm ci
+npm run dev
+```
 
-1. In Firebase, register a Web app and enable Email/Password authentication. Copy its four web config values into the corresponding `VITE_FIREBASE_*` variables from `.env.example`.
-2. Set `FIREBASE_SERVICE_ACCOUNT_JSON` as a server-only environment variable using service-account JSON for the same Firebase project. Firebase Admin uses it to verify the user token and revocation status.
-3. Create a PostgreSQL database on Google Cloud SQL. Apply `db/schema.sql` with a migration role. Grant the separate runtime login `USAGE` on the schema and `SELECT, INSERT, UPDATE` on these four tenant tables and the stores table. The runtime login must be neither superuser nor a member of a role with `BYPASSRLS`.
-4. Set `DATABASE_URL` to the runtime login connection string. Set up Cloud SQL connectivity from the hosting environment and use verified TLS with the server CA. Keep this configuration and Firebase server credentials in Vercel environment variables. To run locally, use an ignored `.env.local`.
-5. Add the environment values to the Vercel project, then deploy or redeploy. Any `VITE_` values are embedded during the build.
+Open the local URL shown by Vite. Run `npm run build` to build the frontend. Use `vercel dev` with the Vercel CLI to run the frontend and workspace API together.
 
-## Source folders
+## Configure live workspaces
 
-- `db/schema.sql` — PostgreSQL tables, tenant-scoped foreign keys and row-level security.
-- `api/workspace.js` — Firebase token verification, tenant context and transactional operations.
-- `server/validation.js` — request validation.
-- `src/` — React dashboard, inventory, orders, invoices and local demo.
+The hosted app currently runs in demo mode. Live sign-in and shared storage require Firebase Authentication and Google Cloud SQL for PostgreSQL.
 
-The authenticated user creates one workspace and becomes its owner. Tenant identity comes from the verified Firebase UID. The API sets the user and tenant on the PostgreSQL transaction, and RLS checks both. Orders use client-generated request IDs for retry safety. Each order locks product rows in consistent ID order and conditionally deducts stock. A failure rolls back the order, line items and stock adjustments together. Cancellation locks the order and returns stock once. Invoice lines retain their original prices and names after inventory edits.
+1. Register a Firebase Web App and enable the Email/Password sign-in provider. Set the four `VITE_FIREBASE_*` environment variables listed in [`.env.example`](.env.example).
+2. Set `FIREBASE_SERVICE_ACCOUNT_JSON` as a server-only environment variable for the same Firebase project. Firebase Admin uses it to verify ID tokens and check whether they have been revoked.
+3. Apply [`db/schema.sql`](db/schema.sql) to the PostgreSQL database using a migration role. Grant a separate runtime role schema `USAGE` and `SELECT`, `INSERT`, and `UPDATE` on `stores`, `products`, `orders`, `order_items`, and `stock_logs`. Use a runtime role without superuser or `BYPASSRLS` privileges.
+4. Set `DATABASE_URL` to the runtime connection string. Configure Cloud SQL network access from the host and use TLS that verifies the server certificate. Keep local values in an ignored `.env.local` and set production values in the Vercel project.
+5. Redeploy on Vercel so the frontend is built with the Firebase web config. Sign up and create a store to test the live workspace.
 
-The initial version includes product inventory, low-stock alerts, stock logs, order payment status, printable invoices and WhatsApp sharing. Staff invites, suppliers, categories and product labels are outside this version.
+## How it works
+
+React and Vite power the frontend. A Vercel serverless endpoint verifies the Firebase ID token and looks up the user's workspace. PostgreSQL row-level security and tenant-scoped foreign keys protect store data.
+
+Order creation saves the order and deducts stock in one database transaction. If a product has insufficient stock, the transaction rolls back. Retrying the same order request avoids a second deduction. Cancelling an order restores stock once, and invoices retain the product names and prices recorded when the order was placed.
+
+| Path | Purpose |
+| --- | --- |
+| [`src/`](src/) | Dashboard, inventory, orders, invoices, and demo data |
+| [`api/workspace.js`](api/workspace.js) | Authentication, workspace access, and stock transactions |
+| [`server/validation.js`](server/validation.js) | API request validation |
+| [`db/schema.sql`](db/schema.sql) | PostgreSQL schema and row-level security |
