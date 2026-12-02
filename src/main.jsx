@@ -70,6 +70,18 @@ function App() {
     } catch(e) {setError(e.message);}
     finally {setBusy(false);}
   }
+  async function enterDemo() {
+    setError('');
+    try {
+      if (auth?.currentUser) await signOut(auth);
+      setData(demoLoad());
+      setPage('Dashboard');
+      setSidebar(false);
+      setModal(null);
+    } catch {
+      setError('Could not open the demo. Please try again.');
+    }
+  }
   async function login(event,register) {
     event.preventDefault();
     if (!auth) return;
@@ -104,10 +116,10 @@ function App() {
         {page==='Orders'&&<OrderTable orders={data.orders} open={open}/>}
         {page==='Stock Logs'&&<Panel title="Stock history"><Table headings={['Product','Reason','Change','Date']} rows={data.logs.map(l=>[l.name,l.reason,(l.delta>0?'+':'')+l.delta,dateLabel(dateKey(new Date(l.created_at),data.store.timezone))])} emptyText="Stock changes will appear here."/></Panel>}
         {page==='Settings'&&<Panel title="Workspace settings"><dl><dt>Store name</dt><dd>{data.store.name}</dd><dt>Tenant ID</dt><dd>{tenant}</dd><dt>Account</dt><dd>{user?.email ?? 'Local demo'}</dd></dl><div className="panel-actions"><button onClick={()=>user?signOut(auth):open('login')}>{user?'Sign out':'Sign in'}</button></div></Panel>}
-        </> : <div className="no-data">{busy?'Loading workspace…':user&&<button onClick={()=>signOut(auth)}>Sign out</button>}</div>}
+        </> : <div className="no-data">{busy?'Loading workspace…':user&&<button onClick={enterDemo}>Continue with demo</button>}</div>}
       </main>
     </div>
-    {modal&&<Modal modal={modal} data={data} products={products} setModal={setModal} save={save} login={login} busy={busy} error={error} clearError={()=>setError('')}/>}
+    {modal&&<Modal modal={modal} data={data} products={products} setModal={setModal} save={save} login={login} enterDemo={enterDemo} busy={busy} error={error} clearError={()=>setError('')}/>}
     {notice&&<div className="toast" role="status">{notice}</div>}
   </div>;
 }
@@ -180,7 +192,7 @@ function Inventory({products,open}) {
     <Table headings={['Product','SKU','Cost','Price','Margin','Stock','Status','Actions']} rows={shown.map(p=>[<strong>{p.name}</strong>,p.sku,money(p.cost),money(p.price),money(p.price-p.cost),p.stock,<Badge value={stockStatus(p)}/>,<div className="row-actions"><button className="text-button" onClick={()=>open('product',p)}>Edit</button><button className="text-button" onClick={()=>open('adjust',p)}>Adjust</button></div>])} emptyText="No products match your filters."/>
   </Panel>;
 }
-function Modal({modal,data,products,setModal,save,login,busy,error,clearError}) {
+function Modal({modal,data,products,setModal,save,login,enterDemo,busy,error,clearError}) {
   const dialog=useRef(null);
   const {type,item}=modal;
   const [register,setRegister]=useState(false);
@@ -204,6 +216,7 @@ function Modal({modal,data,products,setModal,save,login,busy,error,clearError}) 
       <label>Email<input name="email" type="email" autoComplete="email" required/></label><label>Password<input type="password" name="password" autoComplete={register?'new-password':'current-password'} minLength={6} required/></label>
       <button className="primary" disabled={busy}>{register?'Create account':'Sign in'}</button><button type="button" className="text-button" onClick={()=>{clearError();setRegister(v=>!v);}}>{register?'Already have an account? Sign in':'New to StockMate? Create an account'}</button>
     </form> : <p className="modal-copy">Live accounts will be available after Firebase and PostgreSQL are configured. You can run the complete inventory and order flow in the demo workspace.</p>)}
+    {type==='login'&&<div className="panel-actions"><button type="button" onClick={enterDemo} disabled={busy}>Continue with demo</button></div>}
     {type==='order'&&<OrderForm products={products} save={save} busy={busy}/>}
     {type==='invoice'&&<Invoice order={item} store={data.store} save={save} busy={busy} confirmCancel={()=>setModal({type:'cancel',item})}/>}
     {!['login','order','invoice'].includes(type)&&<form onSubmit={submit} key={type}>
