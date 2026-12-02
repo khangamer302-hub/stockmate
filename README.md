@@ -31,7 +31,7 @@ Open the local URL shown by Vite. Run `npm run build` to build the frontend. Use
 
 The hosted app currently runs in demo mode. Live sign-in and shared storage require Firebase Authentication and Google Cloud SQL for PostgreSQL.
 
-1. Register a Firebase Web App and enable the Email/Password sign-in provider. Set the four `VITE_FIREBASE_*` environment variables listed in [`.env.example`](.env.example).
+1. Register a Firebase Web App and enable the Email/Password sign-in provider. Set the web API key, auth domain, project ID, and app ID using [`.env.example`](.env.example). Storage bucket and messaging sender ID are optional web configuration values. Set the measurement ID to enable Firebase Analytics in supported browsers.
 2. Set `FIREBASE_SERVICE_ACCOUNT_JSON` as a server-only environment variable for the same Firebase project. Firebase Admin uses it to verify ID tokens and check whether they have been revoked.
 3. Apply [`db/schema.sql`](db/schema.sql) to the PostgreSQL database using a migration role. Grant a separate runtime role schema `USAGE` and `SELECT`, `INSERT`, and `UPDATE` on `stores`, `products`, `orders`, `order_items`, and `stock_logs`. Use a runtime role without superuser or `BYPASSRLS` privileges.
 4. Set `DATABASE_URL` to the runtime connection string. Configure Cloud SQL network access from the host and use TLS that verifies the server certificate. Keep local values in an ignored `.env.local` and set production values in the Vercel project.

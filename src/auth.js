@@ -7,7 +7,25 @@ const config = {
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
-export const auth = Object.values(config).every(Boolean) ? getAuth(initializeApp(config)) : null;
+const optionalConfig = {
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
+};
+const app = Object.values(config).every(Boolean)
+  ? initializeApp({ ...config, ...optionalConfig })
+  : null;
+
+export const auth = app ? getAuth(app) : null;
+
+if (app && optionalConfig.measurementId && typeof window !== 'undefined') {
+  void import('firebase/analytics')
+    .then(async ({ getAnalytics, isSupported }) => {
+      if (await isSupported()) getAnalytics(app);
+    })
+    .catch(() => {});
+}
+
 export async function workspace(user, change) {
   const response = await fetch('/api/workspace', {
     method: change ? 'POST' : 'GET',
