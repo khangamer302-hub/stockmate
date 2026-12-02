@@ -1,6 +1,6 @@
 import React, {useEffect,useState,useRef} from 'react';
 import {createRoot} from 'react-dom/client';
-import {createUserWithEmailAndPassword,onAuthStateChanged,signInWithEmailAndPassword,signOut} from 'firebase/auth';
+import {createUserWithEmailAndPassword,GoogleAuthProvider,onAuthStateChanged,signInWithEmailAndPassword,signInWithPopup,signOut} from 'firebase/auth';
 import {Activity, ArrowUpRight, Boxes, ChevronDown, CircleDollarSign, ClipboardList, Copy, LayoutDashboard, Menu, Package, Plus, Search, Settings, ShoppingCart, Store, TriangleAlert, Wallet, X} from 'lucide-react';
 import {auth,workspace} from './auth';
 import {dateKey,demoLoad,demoChange} from './demo';
@@ -82,6 +82,25 @@ function App() {
       setError('Could not open the demo. Please try again.');
     }
   }
+  async function loginWithGoogle() {
+    if (!auth || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await signInWithPopup(auth,new GoogleAuthProvider());
+    } catch (error) {
+      const messages = {
+        'auth/operation-not-allowed': 'Google sign-in is currently unavailable.',
+        'auth/unauthorized-domain': 'Google sign-in is not configured for this site.',
+        'auth/popup-blocked': 'Allow pop-ups for this site and try again.',
+        'auth/account-exists-with-different-credential': 'Sign in using the method you originally used for this email.',
+      };
+      if (error.code !== 'auth/popup-closed-by-user') {
+        setError(messages[error.code] ?? 'Could not sign in with Google. Please try again.');
+      }
+      setBusy(false);
+    }
+  }
   async function login(event,register) {
     event.preventDefault();
     if (!auth) return;
@@ -119,7 +138,7 @@ function App() {
         </> : <div className="no-data">{busy?'Loading workspace…':user&&<button onClick={enterDemo}>Continue with demo</button>}</div>}
       </main>
     </div>
-    {modal&&<Modal modal={modal} data={data} products={products} setModal={setModal} save={save} login={login} enterDemo={enterDemo} busy={busy} error={error} clearError={()=>setError('')}/>}
+    {modal&&<Modal modal={modal} data={data} products={products} setModal={setModal} save={save} login={login} loginWithGoogle={loginWithGoogle} enterDemo={enterDemo} busy={busy} error={error} clearError={()=>setError('')}/>}
     {notice&&<div className="toast" role="status">{notice}</div>}
   </div>;
 }
@@ -192,7 +211,7 @@ function Inventory({products,open}) {
     <Table headings={['Product','SKU','Cost','Price','Margin','Stock','Status','Actions']} rows={shown.map(p=>[<strong>{p.name}</strong>,p.sku,money(p.cost),money(p.price),money(p.price-p.cost),p.stock,<Badge value={stockStatus(p)}/>,<div className="row-actions"><button className="text-button" onClick={()=>open('product',p)}>Edit</button><button className="text-button" onClick={()=>open('adjust',p)}>Adjust</button></div>])} emptyText="No products match your filters."/>
   </Panel>;
 }
-function Modal({modal,data,products,setModal,save,login,enterDemo,busy,error,clearError}) {
+function Modal({modal,data,products,setModal,save,login,loginWithGoogle,enterDemo,busy,error,clearError}) {
   const dialog=useRef(null);
   const {type,item}=modal;
   const [register,setRegister]=useState(false);
@@ -215,6 +234,7 @@ function Modal({modal,data,products,setModal,save,login,enterDemo,busy,error,cle
     {type==='login' && (auth ? <form onSubmit={e=>login(e,register)}>
       <label>Email<input name="email" type="email" autoComplete="email" required/></label><label>Password<input type="password" name="password" autoComplete={register?'new-password':'current-password'} minLength={6} required/></label>
       <button className="primary" disabled={busy}>{register?'Create account':'Sign in'}</button><button type="button" className="text-button" onClick={()=>{clearError();setRegister(v=>!v);}}>{register?'Already have an account? Sign in':'New to StockMate? Create an account'}</button>
+      <button type="button" onClick={loginWithGoogle} disabled={busy}>Continue with Google</button>
     </form> : <p className="modal-copy">Live accounts will be available after Firebase and PostgreSQL are configured. You can run the complete inventory and order flow in the demo workspace.</p>)}
     {type==='login'&&<div className="panel-actions"><button type="button" onClick={enterDemo} disabled={busy}>Continue with demo</button></div>}
     {type==='order'&&<OrderForm products={products} save={save} busy={busy}/>}
